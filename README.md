@@ -99,7 +99,7 @@ npm run lint
 
 ## Screenshots
 
-![Dashboard]
+![Dashboard](docs/screenshots/dashboard.png)
 
 ![Login](docs/screenshots/login.png)
 
