@@ -35,6 +35,11 @@ function errorHandler(error, req, res, next) {
       error: { code: 'INVALID_ID', message: 'The supplied identifier is malformed' },
     });
   }
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'The request body exceeds the 32 KB limit' },
+    });
+  }
   if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
     return res.status(400).json({
       error: { code: 'INVALID_JSON', message: 'The request body must contain valid JSON' },
