@@ -60,7 +60,7 @@ async function updateRenewal(req, res, partial) {
   const renewal = await Renewal.findOneAndUpdate(
     { _id: req.params.id, userId: req.userId },
     req.body,
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
   if (!renewal) {
     throw new HttpError(404, 'NOT_FOUND', 'The requested resource was not found');
