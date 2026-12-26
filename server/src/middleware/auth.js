@@ -3,9 +3,9 @@ const HttpError = require('./httpError');
 
 function authenticate(req, res, next) {
   const authorization = req.get('authorization') || '';
-  const [scheme, token] = authorization.split(' ');
+  const match = authorization.trim().match(/^Bearer\s+(\S+)$/i);
 
-  if (scheme !== 'Bearer' || !token) {
+  if (!match) {
     return next(new HttpError(401, 'AUTH_REQUIRED', 'A bearer token is required'));
   }
   if (!process.env.JWT_SECRET) {
@@ -13,7 +13,7 @@ function authenticate(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verify(match[1], process.env.JWT_SECRET);
     if (!payload || typeof payload === 'string' || !payload.sub) {
       return next(new HttpError(401, 'INVALID_TOKEN', 'The token is invalid'));
     }
