@@ -33,3 +33,26 @@ test('health endpoint reports database readiness', async (context) => {
   assert.equal(response.status, 503);
   assert.deepEqual(payload, { status: 'unavailable', database: 'disconnected' });
 });
+
+test('API errors use consistent JSON for malformed bodies and unknown routes', async (context) => {
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  context.after(() => new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  }));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const malformedResponse = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"email":',
+  });
+  const malformedPayload = await malformedResponse.json();
+  const missingResponse = await fetch(`${baseUrl}/api/unknown`);
+  const missingPayload = await missingResponse.json();
+
+  assert.equal(malformedResponse.status, 400);
+  assert.equal(malformedPayload.error.code, 'INVALID_JSON');
+  assert.equal(missingResponse.status, 404);
+  assert.equal(missingPayload.error.code, 'NOT_FOUND');
+});
