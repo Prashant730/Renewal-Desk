@@ -32,7 +32,9 @@ async function request(path, { token, ...options } = {}) {
     const message = [payload?.error?.message, ...(Array.isArray(details) ? details : [])]
       .filter(Boolean)
       .join('. ')
-    throw new Error(message || `Request failed (${response.status})`)
+    const error = new Error(message || `Request failed (${response.status})`)
+    error.status = response.status
+    throw error
   }
 
   return payload
@@ -385,7 +387,10 @@ function Dashboard({ session, onLogout }) {
         if (current) setRenewals(result.renewals)
       })
       .catch((error) => {
-        if (current && error.name !== 'AbortError') setDashboardError(error.message)
+        if (current && error.name !== 'AbortError') {
+          if (error.status === 401) onLogout()
+          else setDashboardError(error.message)
+        }
       })
       .finally(() => {
         if (current) setLoading(false)
@@ -395,7 +400,7 @@ function Dashboard({ session, onLogout }) {
       current = false
       controller.abort()
     }
-  }, [dueFilter, session.token])
+  }, [dueFilter, onLogout, session.token])
 
   async function refreshRenewals() {
     setLoading(true)
@@ -406,7 +411,8 @@ function Dashboard({ session, onLogout }) {
       const result = await request(`/renewals${query}`, { token: session.token })
       setRenewals(result.renewals)
     } catch (error) {
-      setDashboardError(error.message)
+      if (error.status === 401) onLogout()
+      else setDashboardError(error.message)
     } finally {
       setLoading(false)
     }
@@ -447,7 +453,8 @@ function Dashboard({ session, onLogout }) {
       setFormOpen(false)
       await refreshRenewals()
     } catch (error) {
-      setFormError(error.message)
+      if (error.status === 401) onLogout()
+      else setFormError(error.message)
     } finally {
       setSaving(false)
     }
@@ -462,7 +469,8 @@ function Dashboard({ session, onLogout }) {
       await request(`/renewals/${renewal._id}`, { token: session.token, method: 'DELETE' })
       await refreshRenewals()
     } catch (error) {
-      setDashboardError(error.message)
+      if (error.status === 401) onLogout()
+      else setDashboardError(error.message)
     } finally {
       setDeletingId('')
     }
