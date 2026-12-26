@@ -38,6 +38,7 @@ Protected routes require `Authorization: Bearer <token>`. JSON responses wrap au
 
 | Method | Route | Authentication | Description |
 | --- | --- | --- | --- |
+| `GET` | `/api/health` | No | Report API and MongoDB readiness; returns `503` if the database is disconnected. |
 | `POST` | `/api/auth/register` | No | Register with `name`, `email`, and `password`; returns a user and token. |
 | `POST` | `/api/auth/login` | No | Sign in with `email` and `password`; returns a user and token. |
 | `POST` | `/api/renewals` | Yes | Create a renewal. The server assigns `userId`. |
@@ -49,6 +50,8 @@ Protected routes require `Authorization: Bearer <token>`. JSON responses wrap au
 | `DELETE` | `/api/renewals/:id` | Yes | Delete a renewal; returns `204 No Content`. |
 
 Renewal create and update bodies use `name`, `type`, `provider`, optional `identifier`, `renewalDate`, `cost: { amount, currency }`, optional `status`, optional `autoRenew`, and optional `notes`. `userId` is assigned from the token and is not accepted as a client field.
+
+The API accepts JSON request bodies up to 32 KB.
 
 ## Setup
 
