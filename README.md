@@ -124,7 +124,7 @@ I used the Code0 VS Code extension with the Copilot provider as a development as
 2. **Authentication and renewal API**
    - **Prompt:** Build authentication and user-scoped renewal CRUD with validation.
    - **Code0 assisted with:** Express routes, Mongoose models, JWT middleware, error handling, and validator tests.
-   - **My verification and outcome:** I ran `npm test` (8 tests passed) and, during initial development, confirmed the server connected to MongoDB after correcting my local environment configuration. At the final recheck, MongoDB Atlas rejected this environment because its IP was not allowlisted.
+   - **My verification and outcome:** I ran `npm test` (8 tests passed) and, during initial development, confirmed the server connected to MongoDB after correcting my local environment configuration. At the final recheck, `/api/health` reported that MongoDB was connected.
 3. **Model correction**
    - **Prompt:** The Renewal model doesn't match my design; use my exact fields.
    - **Code0 assisted with:** Updating the model, validators, routes, and tests to align with the specified renewal fields.
@@ -136,4 +136,4 @@ I used the Code0 VS Code extension with the Copilot provider as a development as
 5. **Greeting fix and project documentation**
    - **Prompt:** Fix the greeting spacing and write the README.
    - **Code0 assisted with:** Trimming the displayed name and drafting the README, including known limitations.
-   - **My verification and outcome:** I checked the dashboard in the browser with a name containing surrounding spaces; it displayed `Hi Prashant Kumar` without the extra spaces. I also ran the backend tests, frontend build, and frontend lint successfully. I did not run database-backed signup or renewal CRUD tests; the automated suite covers validators and HTTP behavior, and the final live Atlas connection attempt was blocked by its IP allowlist.
+   - **My verification and outcome:** I checked the dashboard in the browser with a name containing surrounding spaces; it displayed `Hi Prashant Kumar` without the extra spaces. I also ran the backend tests, frontend build, and frontend lint successfully. At the final recheck, `/api/health` confirmed the MongoDB connection. I did not run database-backed signup or renewal CRUD tests; the automated suite covers validators and HTTP behavior, not database persistence.
