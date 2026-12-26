@@ -18,6 +18,12 @@ test('renewal validator accepts the designed fields', () => {
   assert.deepEqual(validateRenewal(validRenewal), []);
 });
 
+test('renewal validator rejects impossible calendar dates and accepts leap days', () => {
+  assert.ok(validateRenewal({ ...validRenewal, renewalDate: '2027-02-30' })
+    .some((error) => error.includes('renewalDate must be a valid date')));
+  assert.deepEqual(validateRenewal({ ...validRenewal, renewalDate: '2028-02-29' }), []);
+});
+
 test('renewal validator rejects invalid enum values, costs, and server-controlled fields', () => {
   const errors = validateRenewal({
     ...validRenewal,
