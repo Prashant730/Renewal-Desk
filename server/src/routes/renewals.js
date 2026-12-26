@@ -25,13 +25,14 @@ router.get('/', async (req, res) => {
       throw new HttpError(400, 'VALIDATION_ERROR', error);
     }
     const now = new Date();
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const end = new Date(Date.UTC(
       now.getUTCFullYear(),
       now.getUTCMonth(),
       now.getUTCDate() + Number(req.query.dueWithinDays) + 1,
     ) - 1);
     filter.status = 'active';
-    filter.renewalDate = { $gte: now, $lte: end };
+    filter.renewalDate = { $gte: start, $lte: end };
   }
   const renewals = await Renewal.find(filter).sort({ renewalDate: 1 });
   res.json({ renewals });
