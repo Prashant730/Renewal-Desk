@@ -19,3 +19,17 @@ test('API returns a clear error for JSON bodies over the configured limit', asyn
   assert.equal(response.status, 413);
   assert.equal(payload.error.code, 'PAYLOAD_TOO_LARGE');
 });
+
+test('health endpoint reports database readiness', async (context) => {
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  context.after(() => new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  }));
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/health`);
+  const payload = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(payload, { status: 'unavailable', database: 'disconnected' });
+});
