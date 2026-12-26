@@ -1,71 +1,73 @@
 # Renewal Desk
 
-Renewal Desk is a MERN application for recording and tracking domain, SSL certificate, and subscription renewal dates.
+A small MERN app for keeping domain, SSL certificate, and subscription renewals in one place instead of spread across provider dashboards and email threads.
 
-## Problem it solves
+![Dashboard](docs/screenshots/dashboard.png)
 
-Renewal dates and costs are often scattered across provider accounts, emails, and notes. Renewal Desk keeps those details in one account-scoped dashboard so users can review upcoming dates and manage their renewal records.
+## What it does
 
-## Features
+- Sign up and sign in with email and password (JWT auth, `bcryptjs` password hashing).
+- Add, edit, and delete renewals with provider, identifier, renewal date, cost + currency, status, auto-renew flag, and notes.
+- Search by name, filter by type or status, and show active renewals due within 7 or 30 days.
+- Keeps every record tied to the logged-in user — one account cannot read or change another's data.
+- Keeps you signed in across reloads using `localStorage`, and logs you out automatically on `401`.
 
-- Register and sign in with an email and password.
-- Add, view, edit, and delete renewal records.
-- Track type, provider, identifier, renewal date, cost and currency, status, auto-renew setting, and notes.
-- Search by name and filter by type and status.
-- Filter active renewals due within 7 or 30 days.
-- Persist the signed-in session in browser local storage.
-- Scope renewal reads and changes to the authenticated user.
+## Stack
 
-## Tech stack
+- **Client:** React 19, Vite 8, plain CSS, Fetch API
+- **Server:** Node.js, Express 5, Mongoose 9, MongoDB
+- **Auth:** `jsonwebtoken`, `bcryptjs`
+- **Tests:** Node's built-in test runner (`node:test`)
 
-- **Frontend:** React 19, Vite 8, JavaScript, plain CSS, Fetch API.
-- **Backend:** Node.js, Express 5, Mongoose 9.
-- **Database:** MongoDB.
-- **Authentication:** JSON Web Tokens and bcryptjs.
-- **Tests:** Node.js built-in test runner (`node:test`).
+## Project layout
 
-## Architecture
+```text
+client/src/
+  App.jsx                  # Auth session state; switches between AuthScreen and Dashboard
+  components/
+    AuthScreen.jsx         # Login and registration forms
+    Dashboard.jsx          # Fetches renewals, manages filters, search, and CRUD actions
+    RenewalCard.jsx        # Single renewal row with edit/delete buttons
+    RenewalForm.jsx        # Create/edit modal form
+    Field.jsx              # Label + input wrapper
+  services/api.js          # fetch wrapper and localStorage session helpers
+  utils/renewals.js        # Constants, form mapping, date/currency formatters
 
-The React client keeps auth session state in `client/src/App.jsx` and splits the UI across focused modules:
+server/src/
+  server.js                # Connects to MongoDB, then starts HTTP server
+  app.js                   # Express middleware, routes, 32 KB JSON limit, error handlers
+  config/db.js             # Mongoose connection helper
+  models/                  # User and Renewal schemas (passwordHash excluded by default)
+  middleware/              # JWT bearer auth, HttpError, centralized error handler
+  validators/              # Input checks (blocks unknown fields, bad dates, client userId)
+  routes/                  # /api/health, /api/auth, /api/renewals
+  integration.test.js      # End-to-end API + real MongoDB persistence/isolation tests
+```
 
-- `client/src/components/AuthScreen.jsx`: login and registration forms.
-- `client/src/components/Dashboard.jsx`: renewal loading, filters, search, and CRUD actions.
-- `client/src/components/RenewalCard.jsx`: renewal row display with edit and delete controls.
-- `client/src/components/RenewalForm.jsx`: modal form for creating and editing renewals.
-- `client/src/components/Field.jsx`: shared labelled input wrapper.
-- `client/src/services/api.js`: `fetch` wrapper and `localStorage` session helpers.
-- `client/src/utils/renewals.js`: renewal constants, form mapping, and date/currency formatting.
+During dev, Vite proxies `/api` requests to the Express server.
 
-The Vite development server proxies `/api` requests to the backend.
+## API
 
-The Express application mounts authentication and renewal routes under `/api/auth` and `/api/renewals`. Authentication issues a JWT, and renewal routes verify the bearer token before querying MongoDB. Renewal queries and mutations include the authenticated `userId`. Mongoose models define users and renewals, and the server connects to MongoDB before listening.
+Protected routes expect `Authorization: Bearer <token>`. Auth routes return `{ user, token }`, list returns `{ renewals }`, and single-item routes return `{ renewal }`.
 
-Renewals use these fields: `userId`, `name`, `type` (`domain`, `ssl`, or `subscription`), `provider`, `identifier`, `renewalDate`, `cost` (`amount` and `currency`), `status` (`active`, `renewed`, or `cancelled`), `autoRenew`, and `notes`. Mongoose adds `createdAt` and `updatedAt`.
+| Method | Route | Auth | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | No | `200` when MongoDB is connected, `503` otherwise |
+| `POST` | `/api/auth/register` | No | Creates user with `name`, `email`, `password` (`409` on duplicate email) |
+| `POST` | `/api/auth/login` | No | Returns JWT and user (`401` on bad credentials) |
+| `GET` | `/api/renewals` | Yes | Lists your renewals sorted by `renewalDate` |
+| `GET` | `/api/renewals?dueWithinDays=N` | Yes | Active renewals due from start of today through end of day `N` (UTC, `0–3650`) |
+| `GET` | `/api/renewals/:id` | Yes | Reads one of your renewals (`404` if missing or owned by someone else) |
+| `POST` | `/api/renewals` | Yes | Creates a renewal; server sets `userId` from the token |
+| `PUT` | `/api/renewals/:id` | Yes | Replaces editable fields (requires full set of required fields) |
+| `PATCH` | `/api/renewals/:id` | Yes | Updates a subset of editable fields |
+| `DELETE` | `/api/renewals/:id` | Yes | Deletes the renewal (`204 No Content`) |
 
-## API routes
+Renewal fields: `name`, `type` (`domain` | `ssl` | `subscription`), `provider`, optional `identifier`, `renewalDate`, `cost: { amount, currency }`, optional `status` (`active` | `renewed` | `cancelled`), optional `autoRenew`, and optional `notes`. JSON payloads are capped at 32 KB.
 
-Protected routes require `Authorization: Bearer <token>`. JSON responses wrap authentication results as `{ "user": ..., "token": ... }`, renewal collections as `{ "renewals": [...] }`, and single renewals as `{ "renewal": ... }`.
+## Running locally
 
-| Method   | Route                           | Authentication | Description                                                                                                             |
-| -------- | ------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/health`                   | No             | Report API and MongoDB readiness; returns `503` if the database is disconnected.                                        |
-| `POST`   | `/api/auth/register`            | No             | Register with `name`, `email`, and `password`; returns a user and token.                                                |
-| `POST`   | `/api/auth/login`               | No             | Sign in with `email` and `password`; returns a user and token.                                                          |
-| `POST`   | `/api/renewals`                 | Yes            | Create a renewal. The server assigns `userId`.                                                                          |
-| `GET`    | `/api/renewals`                 | Yes            | List the authenticated user's renewals, sorted by `renewalDate`.                                                        |
-| `GET`    | `/api/renewals?dueWithinDays=N` | Yes            | List active renewals dated from the start of today through the end of day N (UTC); N must be an integer from 0 to 3650. |
-| `GET`    | `/api/renewals/:id`             | Yes            | Read one of the authenticated user's renewals.                                                                          |
-| `PUT`    | `/api/renewals/:id`             | Yes            | Update a renewal using the full required editable field set.                                                            |
-| `PATCH`  | `/api/renewals/:id`             | Yes            | Partially update a renewal's editable fields.                                                                           |
-| `DELETE` | `/api/renewals/:id`             | Yes            | Delete a renewal; returns `204 No Content`.                                                                             |
-
-Renewal create and update bodies use `name`, `type`, `provider`, optional `identifier`, `renewalDate`, `cost: { amount, currency }`, optional `status`, optional `autoRenew`, and optional `notes`. `userId` is assigned from the token and is not accepted as a client field.
-
-The API accepts JSON request bodies up to 32 KB.
-
-## Setup
-
-Install Node.js and make MongoDB available. From the project root, install dependencies and copy the example environment file:
+Requirements: Node.js and a running MongoDB instance (local or Atlas).
 
 ```sh
 npm --prefix server install
@@ -73,85 +75,66 @@ npm --prefix client install
 cp server/.env.example server/.env
 ```
 
-Set the following variable names in `server/.env`; use a private JWT secret.
+Edit `server/.env` and set:
 
-- `PORT`
+- `PORT` (defaults to `5000`)
 - `MONGODB_URI`
-- `JWT_SECRET`
-- `JWT_EXPIRES_IN`
+- `JWT_SECRET` (use a random private value)
+- `JWT_EXPIRES_IN` (e.g. `1d`)
 
-## Run and test
-
-Start the backend from `server/`:
+Start the API and client in two separate terminals:
 
 ```sh
-npm run dev
+cd server && npm run dev
+cd client && npm run dev
 ```
 
-Start the frontend in a second terminal from `client/`:
+## Tests and checks
 
-```sh
-npm run dev
-```
-
-Run backend tests (unit, HTTP, and MongoDB integration tests) from `server/`:
+From `server/`:
 
 ```sh
 npm test
 ```
 
-The integration test suite in `server/src/integration.test.js` uses `TEST_MONGODB_URI` when set (cleaning up only the records it creates), or otherwise connects to a unique temporary database on `mongodb://127.0.0.1:27017` and drops that temporary database when finished. If `TEST_MONGODB_URI` is unset and local MongoDB is not running, the integration tests are skipped.
+Runs 23 tests covering validators, JWT parsing, error handling, HTTP limits, and real MongoDB integration (`server/src/integration.test.js`): hashed password storage, duplicate email `409`, full CRUD persistence, cross-user isolation on every route, and UTC `dueWithinDays` filtering.
 
-Build and lint the frontend from `client/`:
+- If `TEST_MONGODB_URI` is set, integration tests use it and delete only the documents they create.
+- Otherwise they connect to a unique temporary database on `mongodb://127.0.0.1:27017` and drop it afterward (or skip if local MongoDB is not running).
+
+From `client/`:
 
 ```sh
-npm run build
 npm run lint
+npm run build
 ```
 
-## Screenshots
+## Verification notes
 
-![Dashboard](docs/screenshots/dashboard.png)
+In addition to `npm test` (23/23 passing with no Mongoose warnings), the app was tested end-to-end in the browser against MongoDB Atlas:
+
+- Signup (including trimming extra spaces from the displayed name), login, logout, and session persistence on reload.
+- Adding a renewal, reloading to confirm it stayed saved, editing fields and status to `renewed`, reloading again, and checking that `Due in 7 days` included active items and excluded `renewed` ones.
+- Two-user isolation: registering a first user and saving a renewal, logging out without deleting it, registering a second user and confirming their dashboard stayed empty (including after reload), then logging back in as the first user, deleting the renewal, and reloading to confirm it was gone. Temporary test accounts were removed from Atlas afterward.
+
+## Screenshots
 
 ![Login](docs/screenshots/login.png)
 
 ![Registration](docs/screenshots/register.png)
 
-## Known limitations
+## Limitations
 
-- “Due in N days” shows only active renewals.
-- Marking a renewal as `renewed` does not advance its date.
-- Empty fields use browser validation.
-- There are no reminder emails.
+- `dueWithinDays` only counts `active` renewals and uses UTC day boundaries.
+- Marking a renewal as `renewed` does not automatically move its date forward.
+- Empty form fields rely on native browser validation.
+- No reminder emails or scheduled notifications.
+- JWT is stored in `localStorage` rather than an `HttpOnly` cookie.
 
 ## AI development experience
 
-I used the Code0 VS Code extension with the Copilot provider as a development assistant. I reviewed its suggestions, made design decisions independently, and verified the resulting behavior instead of treating generated output as automatically correct.
+I built this project with help from AI coding tools (Code0 with the Copilot provider during initial development, followed by AI-assisted refactoring and testing) and reviewed and adjusted the output along the way:
 
-1. **Schema and project structure**
-   - **Prompt:** Suggest a folder structure and User and Renewal schemas, and explain each field.
-   - **Code0 assisted with:** The initial schemas, indexes, and a layered folder structure.
-   - **My verification and outcome:** I reviewed the proposed fields and removed `role`, `timezone`, `purchaseDate`, and the `expired` status because they were outside the intended product design.
-2. **Authentication and renewal API**
-   - **Prompt:** Build authentication and user-scoped renewal CRUD with validation.
-   - **Code0 assisted with:** Express routes, Mongoose models, JWT middleware, error handling, and validator tests.
-   - **My verification and outcome:** I ran `npm test` (8 tests passed) and, during initial development, confirmed the server connected to MongoDB after correcting my local environment configuration. At the final recheck, `/api/health` reported that MongoDB was connected.
-3. **Model correction**
-   - **Prompt:** The Renewal model doesn't match my design; use my exact fields.
-   - **Code0 assisted with:** Updating the model, validators, routes, and tests to align with the specified renewal fields.
-   - **My verification and outcome:** I identified the mismatch while reviewing Code0's summary. After the correction, all 8 backend tests passed.
-4. **Frontend workflows**
-   - **Prompt:** Build register, login and dashboard screens with CRUD and filters.
-   - **Code0 assisted with:** The React screens, Fetch API integration, and Vite API proxy.
-   - **My verification and outcome:** I ran the frontend production build and lint successfully, then tested the browser workflows, renewed-item behavior, and empty form behavior.
-5. **Greeting fix and project documentation**
-   - **Prompt:** Fix the greeting spacing and write the README.
-   - **Code0 assisted with:** Trimming the displayed name and drafting the README, including known limitations.
-   - **My verification and outcome:** I checked the dashboard in the browser with a name containing surrounding spaces; it displayed `Hi Prashant Kumar` without the extra spaces. I also ran the backend tests, frontend build, and frontend lint successfully. At the initial recheck, `/api/health` confirmed the MongoDB connection. Database-backed signup, renewal CRUD, and user-isolation checks were completed in the follow-up verification below.
-6. **Modularization and database-backed verification**
-   - **Scope:** Refactored the frontend out of a single `App.jsx`, added real MongoDB integration tests, fixed Mongoose 9's deprecated `new: true` option in `findOneAndUpdate`, and validated end-to-end persistence in the browser against MongoDB Atlas.
-   - **My verification and outcome:**
-     - `client/src/App.jsx` is now a 26-line session shell backed by `components/`, `services/api.js`, and `utils/renewals.js`; `npm --prefix client run lint` and `npm --prefix client run build` both passed.
-     - `npm --prefix server test` passed all 23 tests (15 unit/HTTP tests plus the MongoDB integration suite covering `/api/health`, bcrypt password hashing, duplicate email `409`, full CRUD persistence, cross-user isolation across `GET`/`PUT`/`PATCH`/`DELETE`, and `dueWithinDays` UTC filtering) against a real local MongoDB database with no Mongoose deprecation warnings.
-     - In the browser against the configured MongoDB Atlas database, I verified signup (including trimming surrounding spaces to `Hi Verify User`), session persistence across reload, renewal creation, reload persistence, `Due in 7 days` including an active item, editing that item to `renewed` and reloading to confirm persistence, `Due in 7 days` excluding the `renewed` item, deleting it and reloading to confirm removal, and logout/login.
-     - In a second browser check against MongoDB Atlas with two accounts (`User One` and `User Two`), I registered `User One`, added and edited a renewal, reloaded to confirm persistence, logged out before deleting it, registered `User Two` and confirmed `User Two` saw an empty dashboard both initially and after reloading, then signed back in as `User One`, deleted the renewal, and reloaded to confirm removal. The temporary test accounts were removed from Atlas afterward.
+- **Schema cleanup:** Trimmed extra suggested fields (`role`, `timezone`, `purchaseDate`, and an `expired` status) so the model matched my design.
+- **API and frontend:** Used AI assistance for Express routes, Mongoose models, JWT auth middleware, validation, React screens, and splitting the original `App.jsx` into smaller modules.
+- **Checks and fixes:** Caught and fixed date validation (impossible calendar dates), case-insensitive `Bearer` headers, UTC midnight boundary handling for renewals due today, expired-session logout on `401`, and Mongoose 9's deprecated `new: true` option. Added real MongoDB integration tests and ran browser CRUD + two-user isolation checks against Atlas.
